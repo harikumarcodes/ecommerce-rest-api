@@ -22,3 +22,17 @@ manage shopping carts, and place orders using HTTP requests.
 - Express
 - PostgreSQL
 - Swagger (documentation)
+
+## Database Design
+
+### Conceptual ERD
+
+The conceptual ERD illustrates the entities, attributes, relationships and cardinalities.
+
+![Conceptual ERD](docs/conceptual-erd.png)
+
+### Relational Schema
+
+The relational schema shows the database tables, primary keys, foreign keys and constraints.
+
+![Relational Schema](docs/relational-schema.png)
