@@ -1,4 +1,6 @@
-const express = require('express');
+import express from 'express'
+import * as db from './db/index.js'
+
 const app = express();
 const port = 3000;
 
