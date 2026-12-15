@@ -1,13 +1,16 @@
 import express from 'express'
-import * as db from './db/index.js'
+import productsRouter from './routes/products.js'
 
-const app = express();
-const port = 3000;
+const app = express()
+const port = 3000
+
+app.use(express.json())
+app.use('/products', productsRouter)
 
 app.get('/', (req, res) => {
-  res.send('Hello World!');
-});
+  res.send('Hello World!')
+})
 
 app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`);
-});
+  console.log(`Example app listening on port ${port}`)
+})
