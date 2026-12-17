@@ -1,5 +1,6 @@
 import express from 'express'
 import * as db from '../db/index.js'
+import validateProduct from '../middleware/validateProduct.js'
 
 const router = express.Router()
 
@@ -19,48 +20,22 @@ router.get('/:id', async (req, res) => {
   res.json(result.rows[0])
 })
 
-router.post('/', async (req, res) => {
+router.post('/', validateProduct, async (req, res) => {
   const product = req.body
 
-  if (!product) {
-    return res.status(400).send()
-  }
-
-  const isValidProduct =
-    Object.hasOwn(product, 'name')
-    && Object.hasOwn(product, 'description')
-    && Object.hasOwn(product, 'price')
-
-  if (!isValidProduct) {
-    return res.status(400).send()
-  }
-
   const result = await db.query(
-    `INSERT INTO products (name, description, price)
-    VALUES ($1, $2, $3)
+    `INSERT INTO products (name, description, price, stock_quantity)
+    VALUES ($1, $2, $3, $4)
     RETURNING *`,
-    [product.name, product.description, product.price]
+    [product.name, product.description, product.price,
+    product.stock_quantity ?? 0]
   )
 
   res.status(201).json(result.rows[0])
 })
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', validateProduct, async (req, res) => {
   const product = req.body
-
-  if (!product) {
-    return res.status(400).send()
-  }
-
-  const isValidProduct =
-    Object.hasOwn(product, 'name')
-    && Object.hasOwn(product, 'description')
-    && Object.hasOwn(product, 'price')
-    && Object.hasOwn(product, 'stock_quantity')
-
-  if (!isValidProduct) {
-    return res.status(400).send()
-  }
 
   const result = await db.query(
     `UPDATE products
