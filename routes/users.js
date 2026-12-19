@@ -2,6 +2,7 @@ import express from 'express'
 import * as db from '../db/index.js'
 import bcrypt from 'bcrypt'
 import validateUser from '../middleware/validateUser.js'
+import isAuthenticated from '../middleware/isAuthenticated.js'
 
 const router = express.Router()
 
@@ -25,7 +26,7 @@ router.post('/register', validateUser, async (req, res) => {
   res.status(201).json(result.rows[0])
 })
 
-router.post('/login', validateUser, async (req, res) => {
+router.post('/login', validateUser, async (req, res, next) => {
   const user = req.body
 
   const result = await db.query(
@@ -46,9 +47,44 @@ router.post('/login', validateUser, async (req, res) => {
     return res.status(401).send()
   }
 
-  return res.json({
-    id: storedUser.id,
-    email: storedUser.email
+  req.session.regenerate(err => {
+    if (err) {
+      return next(err)
+    }
+
+    req.session.userId = storedUser.id
+
+    return res.json({
+      id: storedUser.id,
+      email: storedUser.email
+    })
+  })
+})
+
+router.get('/me', isAuthenticated, async (req, res) => {
+  const result = await db.query(
+    `SELECT id, email
+    FROM users
+    WHERE id = $1`,
+    [req.session.userId]
+  )
+
+  if (result.rows.length === 0) {
+    return res.status(404).send()
+  }
+
+  const user = result.rows[0]
+  return res.json(user)
+})
+
+router.post('/logout', isAuthenticated, (req, res, next) => {
+  req.session.destroy(err => {
+    if (err) {
+      return next(err)
+    }
+
+    res.clearCookie('connect.sid')
+    res.status(204).send()
   })
 })
 

@@ -1,12 +1,23 @@
 import express from 'express'
+import session from 'express-session'
+
 import productsRouter from './routes/products.js'
-import errorHandler from './middleware/errorHandler.js'
 import usersRouter from './routes/users.js'
+import errorHandler from './middleware/errorHandler.js'
 
 const app = express()
 const port = 3000
 
 app.use(express.json())
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+  })
+)
+
 app.use('/products', productsRouter)
 app.use('/users', usersRouter)
 
