@@ -25,4 +25,31 @@ router.post('/register', validateUser, async (req, res) => {
   res.status(201).json(result.rows[0])
 })
 
+router.post('/login', validateUser, async (req, res) => {
+  const user = req.body
+
+  const result = await db.query(
+    `SELECT * FROM users
+    WHERE email = $1`,
+    [user.email]
+  )
+
+  if (result.rows.length === 0) {
+    return res.status(401).send()
+  }
+
+  const storedUser = result.rows[0]
+  const success = await bcrypt.compare(user.password,
+    storedUser.password_hash)
+
+  if (!success) {
+    return res.status(401).send()
+  }
+
+  return res.json({
+    id: storedUser.id,
+    email: storedUser.email
+  })
+})
+
 export default router
