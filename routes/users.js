@@ -1,7 +1,10 @@
 import express from 'express'
-import * as db from '../db/index.js'
 import bcrypt from 'bcrypt'
+import validator from 'validator'
+
+import * as db from '../db/index.js'
 import validateUser from '../middleware/validateUser.js'
+import validateId from '../middleware/validateId.js'
 import isAuthenticated from '../middleware/isAuthenticated.js'
 
 const router = express.Router()
@@ -86,6 +89,50 @@ router.post('/logout', isAuthenticated, (req, res, next) => {
     res.clearCookie('connect.sid')
     res.status(204).send()
   })
+})
+
+router.put('/:id', validateId, isAuthenticated, async (req, res) => {
+  const isOwner = req.id === req.session.userId
+  if (!isOwner) {
+    return res.status(403).send()
+  }
+
+  if (!req.body) {
+    return res.status(400).send()
+  }
+
+  const email = req.body.email
+  const isValidEmail =
+    typeof email === 'string'
+    && validator.isEmail(email.trim())
+
+  if (!isValidEmail) {
+    return res.status(400).send()
+  }
+
+  const normalisedEmail = email.trim().toLowerCase()
+
+  try {
+    const result = await db.query(
+      `UPDATE users
+      SET email = $1
+      WHERE id = $2
+      RETURNING id, email`,
+      [normalisedEmail, req.id]
+    )
+
+    if (result.rows.length === 0) {
+      return res.status(404).send()
+    }
+
+    return res.json(result.rows[0])
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).send()
+    }
+
+    throw err
+  }
 })
 
 export default router
