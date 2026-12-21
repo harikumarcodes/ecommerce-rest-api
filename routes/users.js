@@ -6,6 +6,7 @@ import * as db from '../db/index.js'
 import validateUser from '../middleware/validateUser.js'
 import validateId from '../middleware/validateId.js'
 import isAuthenticated from '../middleware/isAuthenticated.js'
+import { isValidPassword } from '../utils.js'
 
 const router = express.Router()
 
@@ -133,6 +134,60 @@ router.put('/:id', validateId, isAuthenticated, async (req, res) => {
 
     throw err
   }
+})
+
+router.put('/:id/password', validateId, isAuthenticated, async (req, res) => {
+  const isOwner = req.id === req.session.userId
+  if (!isOwner) {
+    return res.status(403).send()
+  }
+
+  if (!req.body) {
+    return res.status(400).send()
+  }
+
+  const currentPassword = req.body.currentPassword
+  const newPassword = req.body.newPassword
+  if (!isValidPassword(currentPassword)
+      || !isValidPassword(newPassword)) {
+    return res.status(400).send()
+  }
+
+  const getHashResult = await db.query(
+    `SELECT password_hash
+    FROM users
+    WHERE id = $1`,
+    [req.id]
+  )
+
+  if (getHashResult.rows.length === 0) {
+    return res.status(404).send()
+  }
+
+  const currentHash = getHashResult.rows[0].password_hash
+  const currentPasswordMatches = await bcrypt.compare(
+    currentPassword, currentHash)
+
+  if (!currentPasswordMatches) {
+    return res.status(403).send()
+  }
+
+  const newHash = await bcrypt.hash(newPassword, 10)
+
+  const updatePasswordResult = await db.query(
+    `UPDATE users
+    SET password_hash = $1
+    WHERE id = $2
+      AND password_hash = $3
+    RETURNING id, email`,
+    [newHash, req.id, currentHash]
+  )
+
+  if (updatePasswordResult.rows.length === 0) {
+    return res.status(403).send()
+  }
+
+  return res.json(updatePasswordResult.rows[0])
 })
 
 export default router
