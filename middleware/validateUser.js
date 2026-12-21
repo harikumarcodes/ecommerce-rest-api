@@ -1,4 +1,5 @@
 import validator from 'validator'
+import { isValidPassword } from '../utils.js'
 
 const validateUser = (req, res, next) => {
   const user = req.body
@@ -11,14 +12,9 @@ const validateUser = (req, res, next) => {
     typeof user.email === 'string'
     && validator.isEmail(user.email.trim())
 
-  const isValidPassword =
-    typeof user.password === 'string'
-    && user.password.length >= 8
-    && Buffer.byteLength(user.password) <= 72
-
   const isValidUser =
     isValidEmail
-    && isValidPassword
+    && isValidPassword(user.password)
 
   if (!isValidUser) {
     return res.status(400).send()
