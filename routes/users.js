@@ -1,12 +1,11 @@
 import express from 'express'
 import bcrypt from 'bcrypt'
-import validator from 'validator'
 
 import * as db from '../db/index.js'
 import validateUser from '../middleware/validateUser.js'
 import validateId from '../middleware/validateId.js'
 import isAuthenticated from '../middleware/isAuthenticated.js'
-import { isValidPassword } from '../utils.js'
+import { isValidEmail, isValidPassword } from '../utils.js'
 
 const router = express.Router()
 
@@ -103,11 +102,7 @@ router.put('/:id', validateId, isAuthenticated, async (req, res) => {
   }
 
   const email = req.body.email
-  const isValidEmail =
-    typeof email === 'string'
-    && validator.isEmail(email.trim())
-
-  if (!isValidEmail) {
+  if (!isValidEmail(email)) {
     return res.status(400).send()
   }
 
