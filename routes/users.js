@@ -34,7 +34,8 @@ router.post('/login', validateUser, async (req, res, next) => {
 
   const result = await db.query(
     `SELECT * FROM users
-    WHERE email = $1`,
+    WHERE email = $1
+      AND deleted_at IS NULL`,
     [user.email]
   )
 
@@ -113,6 +114,7 @@ router.put('/:id', validateId, isAuthenticated, async (req, res) => {
       `UPDATE users
       SET email = $1
       WHERE id = $2
+        AND deleted_at IS NULL
       RETURNING id, email`,
       [normalisedEmail, req.id]
     )
@@ -174,6 +176,7 @@ router.put('/:id/password', validateId, isAuthenticated, async (req, res) => {
     SET password_hash = $1
     WHERE id = $2
       AND password_hash = $3
+      AND deleted_at IS NULL
     RETURNING id, email`,
     [newHash, req.id, currentHash]
   )
@@ -183,6 +186,67 @@ router.put('/:id/password', validateId, isAuthenticated, async (req, res) => {
   }
 
   return res.json(updatePasswordResult.rows[0])
+})
+
+router.delete('/:id/delete', validateId, isAuthenticated, async (req, res, next) => {
+  const isOwner = req.id === req.session.userId
+  if (!isOwner) {
+    return res.status(403).send()
+  }
+
+  if (!req.body) {
+    return res.status(400).send()
+  }
+
+  const currentPassword = req.body.currentPassword
+  if (!isValidPassword(currentPassword)) {
+    return res.status(400).send()
+  }
+
+  const getHashResult = await db.query(
+    `SELECT password_hash
+    FROM users
+    WHERE id = $1`,
+    [req.id]
+  )
+
+  if (getHashResult.rows.length === 0) {
+    return res.status(404).send()
+  }
+
+  const currentHash = getHashResult.rows[0].password_hash
+  const currentPasswordMatches = await bcrypt.compare(
+    currentPassword, currentHash)
+
+  if (!currentPasswordMatches) {
+    return res.status(403).send()
+  }
+
+  const emailReplacement = `deleted-user-${req.id}`
+  const softDeleteResult = await db.query(
+    `UPDATE users
+    SET (email, deleted_at)
+      = ($1, CURRENT_TIMESTAMP)
+    WHERE id = $2
+      AND password_hash = $3
+      AND deleted_at IS NULL
+    RETURNING id, email, deleted_at`,
+    [emailReplacement, req.id, currentHash]
+  )
+
+  if (softDeleteResult.rows.length === 0) {
+    return res.status(403).send()
+  }
+
+  req.session.regenerate(err => {
+    if (err) {
+      return next(err)
+    }
+
+    req.session.userId = null
+
+    return res.json(softDeleteResult.rows[0])
+  })
 })
 
 export default router

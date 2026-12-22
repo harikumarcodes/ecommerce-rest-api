@@ -1,7 +1,8 @@
 CREATE TABLE users (
     id             integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email          text UNIQUE NOT NULL,
-    password_hash  text NOT NULL
+    password_hash  text NOT NULL,
+    deleted_at     timestamptz
 );
 
 CREATE TABLE orders (
