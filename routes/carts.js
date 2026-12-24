@@ -12,7 +12,7 @@ router.get('/me', isAuthenticated, async (req, res) => {
     [req.session.userId])
 
   if (getCartResult.rows.length === 0) {
-    return res.status(404).send()
+    return res.json({ items: [] })
   }
 
   const cartId = getCartResult.rows[0].id
