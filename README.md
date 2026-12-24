@@ -20,7 +20,7 @@ manage shopping carts, and place orders using HTTP requests.
 - JavaScript
 - Node
 - Express
-- PostgreSQL
+- PostgreSQL 19
 - Swagger (documentation)
 
 ## Database Design
