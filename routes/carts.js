@@ -43,14 +43,41 @@ router.post('/me/items', isAuthenticated, validateItem, async (req, res) => {
     const cartId = addCartResult.rows[0].id
     const item = req.body
 
+    const getProductResult = await client.query(
+      `SELECT stock_quantity
+      FROM products
+      WHERE id = $1
+      FOR SHARE`,
+      [item.product_id]
+    )
+
+    if (getProductResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(404).send()
+    }
+
+    const stockQuantity = getProductResult.rows[0].stock_quantity
+
+    if (item.quantity > stockQuantity) {
+      await client.query('ROLLBACK')
+      return res.status(409).send()
+    }
+
     const addCartItemResult = await client.query(
       `INSERT INTO cart_items (cart_id, product_id, quantity)
       VALUES ($1, $2, $3)
       ON CONFLICT (cart_id, product_id) DO UPDATE
         SET quantity = cart_items.quantity + $3
+        WHERE (cart_items.quantity + $3) <= $4
       RETURNING *`,
-      [cartId, item.product_id, item.quantity]
+      [cartId, item.product_id, item.quantity, stockQuantity]
     )
+
+    if (addCartItemResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(409).send()
+    }
+
     await client.query('COMMIT')
 
     res.json(addCartItemResult.rows[0])
@@ -60,6 +87,11 @@ router.post('/me/items', isAuthenticated, validateItem, async (req, res) => {
     if (err.code === '23503'
       && err.constraint === 'cart_items_product_id_fkey') {
       return res.status(404).send()
+    }
+
+    if (err.code === '23514'
+      && err.constraint === 'cart_items_quantity_check') {
+      return res.status(409).send()
     }
 
     throw err

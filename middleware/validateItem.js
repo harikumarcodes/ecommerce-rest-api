@@ -13,7 +13,7 @@ const validateItem = (req, res, next) => {
   const isValidQuantity =
     Number.isInteger(item.quantity)
     && item.quantity >= 1
-    && item.quantity <= 2_147_483_647
+    && item.quantity <= 99
 
   const isValidItem = isValidId && isValidQuantity
   if (!isValidItem) {

@@ -32,7 +32,7 @@ CREATE TABLE products (
 CREATE TABLE cart_items (
     cart_id        integer REFERENCES carts(id) ON DELETE CASCADE,
     product_id     integer REFERENCES products(id) ON DELETE CASCADE,
-    quantity       integer NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    quantity       integer NOT NULL DEFAULT 1 CHECK (quantity BETWEEN 1 AND 99),
     PRIMARY KEY (cart_id, product_id)
 );
 
