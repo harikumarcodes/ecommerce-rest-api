@@ -1,12 +1,9 @@
+import { isIntegerInRange } from '../utils.js'
+
 const validateId = (req, res, next) => {
   const id = Number(req.params.id)
 
-  const isValidId =
-    Number.isInteger(id)
-    && id > 0
-    && id <= 2_147_483_647
-
-  if (!isValidId) {
+  if (!isIntegerInRange(id, 1, 2_147_483_647)) {
     return res.status(400).send()
   }
 

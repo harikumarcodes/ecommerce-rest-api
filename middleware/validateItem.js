@@ -1,3 +1,5 @@
+import { isIntegerInRange } from "../utils.js"
+
 const validateItem = (req, res, next) => {
   const item = req.body
 
@@ -5,15 +7,8 @@ const validateItem = (req, res, next) => {
     return res.status(400).send()
   }
 
-  const isValidId =
-    Number.isInteger(item.product_id)
-    && item.product_id >= 1
-    && item.product_id <= 2_147_483_647
-
-  const isValidQuantity =
-    Number.isInteger(item.quantity)
-    && item.quantity >= 1
-    && item.quantity <= 99
+  const isValidId = isIntegerInRange(item.product_id, 1, 2_147_483_647)
+  const isValidQuantity = isIntegerInRange(item.quantity, 1, 99)
 
   const isValidItem = isValidId && isValidQuantity
   if (!isValidItem) {

@@ -3,6 +3,7 @@ import * as db from '../db/index.js'
 import isAuthenticated from '../middleware/isAuthenticated.js'
 import validateItem from '../middleware/validateItem.js'
 import validateId from '../middleware/validateId.js'
+import { isIntegerInRange } from '../utils.js'
 
 const router = express.Router()
 
@@ -122,12 +123,7 @@ router.put('/me/items/:id', isAuthenticated, validateId, async (req, res) => {
     return res.status(400).json({ error: 'Request body is required.' })
   }
 
-  const isValidQuantity =
-    Number.isInteger(item.quantity)
-    && item.quantity >= 0
-    && item.quantity <= 99
-
-  if (!isValidQuantity) {
+  if (!isIntegerInRange(item.quantity, 0, 99)) {
     return res.status(400).json({ error: 'Quantity must be an integer between 0 and 99.' })
   }
 

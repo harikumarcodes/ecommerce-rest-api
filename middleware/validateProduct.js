@@ -1,3 +1,5 @@
+import { isIntegerInRange } from "../utils.js"
+
 const validateProduct = (req, res, next) => {
   const product = req.body
 
@@ -24,10 +26,8 @@ const validateProduct = (req, res, next) => {
     (req.method === 'POST'
       && !Object.hasOwn(product, 'stock_quantity'))
     ||
-    (Number.isInteger(product.stock_quantity)
-      && product.stock_quantity >= 0
-      && product.stock_quantity <= 2_147_483_647)
-  
+    (isIntegerInRange(product.stock_quantity, 0, 2_147_483_647))
+
   const isValidProduct =
     isValidName
     && isValidDescription

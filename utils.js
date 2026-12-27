@@ -8,3 +8,8 @@ export const isValidPassword = password =>
 export const isValidEmail = email =>
   typeof email === 'string'
   && validator.isEmail(email.trim())
+
+export const isIntegerInRange = (quantity, minimum, maximum) =>
+  Number.isInteger(quantity)
+  && quantity >= minimum
+  && quantity <= maximum
