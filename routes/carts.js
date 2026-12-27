@@ -33,6 +33,20 @@ router.post('/me/items', isAuthenticated, validateItem, async (req, res) => {
 
   try {
     await client.query('BEGIN')
+
+    const getUserResult = await client.query(
+      `SELECT deleted_at FROM users
+      WHERE id = $1
+        AND deleted_at IS NULL
+      FOR SHARE`,
+      [req.session.userId]
+    )
+
+    if (getUserResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(401).send()
+    }
+
     const addCartResult = await client.query(
       `INSERT INTO carts (user_id)
       VALUES ($1)

@@ -222,31 +222,49 @@ router.delete('/:id/delete', validateId, isAuthenticated, async (req, res, next)
     return res.status(403).send()
   }
 
-  const emailReplacement = `deleted-user-${req.id}`
-  const softDeleteResult = await db.query(
-    `UPDATE users
-    SET (email, deleted_at)
-      = ($1, CURRENT_TIMESTAMP)
-    WHERE id = $2
-      AND password_hash = $3
-      AND deleted_at IS NULL
-    RETURNING id, email, deleted_at`,
-    [emailReplacement, req.id, currentHash]
-  )
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
 
-  if (softDeleteResult.rows.length === 0) {
-    return res.status(403).send()
-  }
+    const emailReplacement = `deleted-user-${req.id}`
+    const softDeleteResult = await client.query(
+      `UPDATE users
+      SET (email, deleted_at)
+        = ($1, CURRENT_TIMESTAMP)
+      WHERE id = $2
+        AND password_hash = $3
+        AND deleted_at IS NULL
+      RETURNING id, email, deleted_at`,
+      [emailReplacement, req.id, currentHash]
+    )
 
-  req.session.regenerate(err => {
-    if (err) {
-      return next(err)
+    if (softDeleteResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(403).send()
     }
 
-    req.session.userId = null
+    await client.query(
+      `DELETE from carts
+      WHERE user_id = $1`,
+      [req.session.userId]
+    )
 
-    return res.json(softDeleteResult.rows[0])
-  })
+    await client.query('COMMIT')
+    req.session.regenerate(err => {
+      if (err) {
+        return next(err)
+      }
+
+      req.session.userId = null
+
+      return res.json(softDeleteResult.rows[0])
+    })
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
 })
 
 export default router
