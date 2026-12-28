@@ -39,7 +39,7 @@ router.post('/me/items', isAuthenticated, validateItem, async (req, res) => {
       `SELECT deleted_at FROM users
       WHERE id = $1
         AND deleted_at IS NULL
-      FOR SHARE`,
+      FOR UPDATE`,
       [req.session.userId]
     )
 
@@ -130,6 +130,19 @@ router.put('/me/items/:id', isAuthenticated, validateId, async (req, res) => {
   const client = await db.connect()
   try {
     await client.query('BEGIN')
+
+    const getUserResult = await client.query(
+      `SELECT deleted_at FROM users
+      WHERE id = $1
+        AND deleted_at IS NULL
+      FOR UPDATE`,
+      [req.session.userId]
+    )
+
+    if (getUserResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(401).send()
+    }
 
     if (item.quantity === 0) {
       const deleteCartItemResult = await client.query(
