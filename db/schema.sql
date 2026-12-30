@@ -10,7 +10,7 @@ CREATE TABLE orders (
     created_at     timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     status         varchar(20) NOT NULL DEFAULT 'pending'
                    CHECK (status IN ('pending', 'dispatched', 'delivered', 'cancelled')),
-    total          numeric(10, 2) NOT NULL CHECK (total >= 0),
+    total          numeric(22, 2) NOT NULL CHECK (total >= 0),
     user_id        integer NOT NULL REFERENCES users(id)
 );
 

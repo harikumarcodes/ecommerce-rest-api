@@ -210,4 +210,109 @@ router.put('/me/items/:id', isAuthenticated, validateId, async (req, res) => {
   }
 })
 
+router.post('/me/checkout', isAuthenticated, async (req, res) => {
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
+
+    const getUserResult = await client.query(
+      `SELECT deleted_at FROM users
+      WHERE id = $1
+        AND deleted_at IS NULL
+      FOR UPDATE`,
+      [req.session.userId]
+    )
+
+    if (getUserResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(401).send()
+    }
+
+    const getCartItemsResult = await client.query(
+      `SELECT product_id, quantity, price, stock_quantity
+      FROM carts, cart_items, products
+      WHERE carts.user_id = $1
+        AND cart_items.cart_id = carts.id
+        AND cart_items.product_id = products.id
+      ORDER BY product_id
+      FOR UPDATE OF products`,
+      [req.session.userId]
+    )
+
+    if (getCartItemsResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(400).send()
+    }
+
+    for (const item of getCartItemsResult.rows) {
+      if (item.quantity > item.stock_quantity) {
+        await client.query('ROLLBACK')
+        return res.status(409).send()
+      }
+    }
+
+    const getCartTotalResult = await client.query(
+      `SELECT SUM(price * quantity) as cart_total
+      FROM carts, cart_items, products
+      WHERE carts.user_id = $1
+        AND cart_items.cart_id = carts.id
+        AND cart_items.product_id = products.id`,
+      [req.session.userId]
+    )
+
+    const cartTotal = getCartTotalResult.rows[0].cart_total
+
+    const addOrderResult = await client.query(
+      `INSERT INTO orders (total, user_id)
+      VALUES ($1, $2)
+      RETURNING id`,
+      [cartTotal, req.session.userId]
+    )
+
+    const orderId = addOrderResult.rows[0].id
+
+    for (const item of getCartItemsResult.rows) {
+      await client.query(
+        `INSERT INTO order_items
+          (order_id, product_id, quantity, unit_price)
+        VALUES ($1, $2, $3, $4)`,
+        [orderId, item.product_id, item.quantity, item.price]
+      )
+
+      await client.query(
+        `UPDATE products
+        SET stock_quantity = stock_quantity - $1
+        WHERE id = $2`,
+        [item.quantity, item.product_id]
+      )
+    }
+
+    await client.query(
+      `DELETE FROM cart_items USING carts
+      WHERE carts.user_id = $1
+        AND carts.id = cart_items.cart_id`,
+      [req.session.userId]
+    )
+
+    await client.query('COMMIT')
+
+    const items = getCartItemsResult.rows.map(item => ({
+      product_id: item.product_id,
+      quantity: item.quantity,
+      unit_price: item.price
+    }))
+
+    res.status(201).json({
+      order_id: orderId,
+      total: cartTotal,
+      items
+    })
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
+})
+
 export default router
