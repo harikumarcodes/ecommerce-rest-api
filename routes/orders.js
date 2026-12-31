@@ -74,4 +74,75 @@ router.get('/:id', isAuthenticated, validateId, async (req, res) => {
   })
 })
 
+router.post('/:id/cancel', isAuthenticated, validateId, async (req, res) => {
+  const client = await db.connect()
+
+  try {
+    await client.query('BEGIN')
+
+    const getOrderStatusResult = await client.query(
+      `SELECT status
+      FROM orders
+      WHERE user_id = $1
+        AND id = $2
+      FOR UPDATE`,
+      [req.session.userId, req.id]
+    )
+
+    if (getOrderStatusResult.rows.length === 0) {
+      await client.query('ROLLBACK')
+      return res.status(404).send()
+    }
+
+    const status = getOrderStatusResult.rows[0].status
+    if (status !== 'pending') {
+      await client.query('ROLLBACK')
+      return res.status(409).send()
+    }
+
+    const getOrderItems = await client.query(
+      `SELECT product_id, quantity
+      FROM order_items
+      WHERE order_id = $1
+      ORDER BY product_id`,
+      [req.id]
+    )
+
+    const cancelOrderResult = await client.query(
+      `UPDATE orders
+      SET status = 'cancelled'
+      WHERE id = $1
+      RETURNING id as order_id, status`,
+      [req.id]
+    )
+
+    const items = getOrderItems.rows
+    for (const item of items) {
+      await client.query(
+        `UPDATE products
+        SET stock_quantity = stock_quantity + $1
+        WHERE id = $2`,
+        [item.quantity, item.product_id]
+      )
+    }
+
+    await client.query('COMMIT')
+
+    res.json({
+      ...cancelOrderResult.rows[0],
+      items
+    })
+  } catch (err) {
+    await client.query('ROLLBACK')
+
+    if (err.code === '22003') {
+      return res.status(409).json({ error: `Stock quantity exceeded maximum integer value.` })
+    }
+
+    throw err
+  } finally {
+    client.release()
+  }
+})
+
 export default router
