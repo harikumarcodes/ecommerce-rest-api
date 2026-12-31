@@ -4,6 +4,7 @@ import session from 'express-session'
 import productsRouter from './routes/products.js'
 import usersRouter from './routes/users.js'
 import cartsRouter from './routes/carts.js'
+import ordersRouter from './routes/orders.js'
 import errorHandler from './middleware/errorHandler.js'
 
 const app = express()
@@ -22,6 +23,7 @@ app.use(
 app.use('/products', productsRouter)
 app.use('/users', usersRouter)
 app.use('/carts', cartsRouter)
+app.use('/orders', ordersRouter)
 
 app.get('/', (req, res) => {
   res.send('Hello World!')
